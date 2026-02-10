@@ -1,0 +1,1484 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Household Health Journal</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0b1b3d" />
+  <meta name="description" content="A rugged household health tracker for daily snapshots (physical, mental, emotional) with local save and export." />
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+
+  <style>
+    :root{
+      --bg:#0b1b3d;
+      --panel:#0f172a;
+      --card:#020617;
+      --text:#e5e7eb;
+      --muted:#9ca3af;
+      --border:#1f2937;
+      --accent:#60a5fa;
+      --badge:#111827;
+
+      --good:#22c55e;
+      --warn:#fbbf24;
+      --bad:#ef4444;
+
+      --g-night: radial-gradient(circle at top, #020617 0, #020617 45%, #000000 90%);
+      --g-dawn:  radial-gradient(circle at top, #1e293b 0, #0b1b3d 45%, #020617 90%);
+      --g-day:   radial-gradient(circle at top, #1d4ed8 0, #0b1b3d 45%, #020617 90%);
+      --g-dusk:  radial-gradient(circle at top, #7c2d12 0, #0b1b3d 45%, #020617 90%);
+    }
+    html[data-theme="light"]{
+      --bg:#e5f0ff;
+      --panel:#ffffff;
+      --card:#f1f5f9;
+      --text:#0f172a;
+      --muted:#64748b;
+      --border:#cbd5e1;
+      --accent:#2563eb;
+      --badge:#e2e8f0;
+
+      --good:#16a34a;
+      --warn:#d97706;
+      --bad:#dc2626;
+
+      --g-night: radial-gradient(circle at top, #020617 0, #020617 45%, #020617 90%);
+      --g-dawn:  radial-gradient(circle at top, #dbeafe 0, #e5f0ff 45%, #e2e8f0 90%);
+      --g-day:   radial-gradient(circle at top, #bfdbfe 0, #eff6ff 45%, #e2e8f0 90%);
+      --g-dusk:  radial-gradient(circle at top, #fed7aa 0, #fee2e2 45%, #e2e8f0 90%);
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color:var(--text);
+      background:var(--g-dawn);
+      padding:16px;
+      transition:background .6s ease;
+    }
+
+    .shell{max-width:1080px;margin:0 auto}
+    .frame{
+      background:var(--panel);
+      border:1px solid var(--border);
+      border-radius:20px;
+      box-shadow:0 14px 30px rgba(15,23,42,.35);
+      padding:16px 18px 18px;
+    }
+
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      margin-bottom:10px;
+    }
+    h1{
+      margin:0;
+      font-size:1.12rem;
+      letter-spacing:.08em;
+      text-transform:uppercase;
+    }
+    .sub{
+      margin-top:3px;
+      font-size:.82rem;
+      color:var(--muted);
+    }
+
+    .theme-toggle{
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      border-radius:999px;
+      padding:3px 6px;
+      background:var(--card);
+      border:1px solid var(--border);
+      font-size:.72rem;
+      user-select:none;
+    }
+    .theme-toggle span{padding-left:4px;color:var(--muted)}
+    .theme-toggle button{
+      border-radius:999px;
+      border:none;
+      background:transparent;
+      color:var(--muted);
+      padding:3px 10px;
+      font-size:.72rem;
+      cursor:pointer;
+      font-family:inherit;
+    }
+    .theme-toggle button.active{background:var(--accent);color:#fff}
+
+    /* action bar */
+    .seg{
+      display:flex;
+      gap:8px;
+      padding:8px;
+      border-radius:16px;
+      border:1px solid var(--border);
+      background: rgba(15,23,42,.9);
+      overflow-x:auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width:none;
+      margin:6px 0 12px;
+    }
+    html[data-theme="light"] .seg{background:rgba(255,255,255,.95)}
+    .seg::-webkit-scrollbar{display:none;}
+    .seg button{
+      flex:0 0 auto;
+      padding:10px 12px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background:transparent;
+      color:var(--muted);
+      font-size:.9rem;
+      cursor:pointer;
+      font-family:inherit;
+      white-space:nowrap;
+    }
+    .seg button.active{
+      background:var(--accent);
+      border-color:transparent;
+      color:#fff;
+    }
+    .seg .danger{border-color: rgba(239,68,68,.45); color:#ef4444;}
+    .seg .danger.active{background:#ef4444;border-color:transparent;color:#fff;}
+    .seg .hint{
+      flex:0 0 auto;
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:0 10px;
+      color:var(--muted);
+      font-size:.78rem;
+      white-space:nowrap;
+      opacity:.85;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap:12px;
+    }
+    @media(max-width:900px){.grid{grid-template-columns:1fr}}
+
+    .card{
+      background:var(--card);
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding:12px 12px 13px;
+    }
+    .label{
+      font-size:.78rem;
+      color:var(--muted);
+      margin-bottom:4px;
+      text-transform:uppercase;
+      letter-spacing:.08em;
+    }
+    .hr{height:1px;background:rgba(148,163,184,.28);margin:10px 0;border-radius:999px}
+
+    input, select, textarea, button{
+      border-radius:12px;
+      border:1px solid var(--border);
+      background:var(--panel);
+      color:var(--text);
+      padding:8px 10px;
+      font-size:.92rem;
+      font-family:inherit;
+    }
+    input::placeholder, textarea::placeholder{color:var(--muted)}
+    textarea{width:100%;min-height:120px;resize:vertical;line-height:1.35}
+    select{width:100%}
+
+    .btn-primary{background:var(--accent);border-color:transparent;color:#fff}
+    .btn-secondary{background:var(--panel)}
+    .btn-danger{background:transparent;border-color:rgba(239,68,68,.55);color:#ef4444}
+    .btn-warn{background:transparent;border-color:rgba(251,191,36,.55);color:#fbbf24}
+
+    .row{
+      display:grid;
+      grid-template-columns: 160px 1fr;
+      gap:10px;
+      align-items:center;
+      margin-top:10px;
+    }
+    @media(max-width:680px){.row{grid-template-columns:1fr;gap:6px}}
+
+    .inline{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+
+    .mono{
+      font-variant-numeric:tabular-nums;
+      font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background:rgba(2,6,23,.35);
+    }
+    html[data-theme="light"] .chip{background:rgba(241,245,249,.85)}
+
+    .pill{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background:rgba(2,6,23,.35);
+      margin:4px 6px 0 0;
+    }
+    html[data-theme="light"] .pill{background:rgba(241,245,249,.85)}
+    .pill button{
+      padding:2px 8px;
+      border-radius:999px;
+      border-color:rgba(239,68,68,.55);
+      color:#ef4444;
+      background:transparent;
+      font-size:.8rem;
+    }
+
+    /* scales */
+    .scale{
+      display:grid;
+      grid-template-columns: 1fr auto;
+      gap:10px;
+      align-items:center;
+      width:100%;
+    }
+    input[type="range"]{
+      width:100%;
+      padding:0;
+      height:34px;
+      accent-color: var(--accent);
+      background:transparent;
+      border:0;
+    }
+    .scoreBox{
+      min-width:52px;
+      text-align:center;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background:rgba(2,6,23,.35);
+      padding:8px 10px;
+      font-weight:750;
+    }
+    html[data-theme="light"] .scoreBox{background:rgba(241,245,249,.85)}
+
+    /* risk */
+    .riskWrap{display:flex; gap:8px; flex-wrap:wrap;}
+    .riskBtn{
+      border-radius:999px;
+      padding:8px 12px;
+      border:1px solid var(--border);
+      background:transparent;
+      color:var(--muted);
+      cursor:pointer;
+    }
+    .riskBtn.active{color:#fff;border-color:transparent}
+    .riskBtn[data-risk="green"].active{background:var(--good)}
+    .riskBtn[data-risk="yellow"].active{background:var(--warn)}
+    .riskBtn[data-risk="red"].active{background:var(--bad)}
+
+    .footer{
+      margin-top:12px;
+      padding-top:10px;
+      border-top:1px solid rgba(148,163,184,.28);
+      display:flex;
+      flex-wrap:wrap;
+      justify-content:space-between;
+      gap:8px;
+      font-size:.78rem;
+      color:var(--muted);
+    }
+    .footer strong{color:var(--text);font-weight:650}
+
+    /* toast */
+    #toast{
+      position:fixed;
+      left:14px;
+      bottom:14px;
+      padding:10px 12px;
+      border-radius:12px;
+      border:1px solid rgba(96,165,250,.35);
+      background: rgba(0,0,0,.55);
+      color: var(--text);
+      font-size: 12px;
+      box-shadow: 0 10px 24px rgba(0,0,0,.45);
+      backdrop-filter: blur(6px);
+      z-index:9999;
+      opacity:0;
+      transition:opacity .2s ease;
+    }
+
+    /* memo lock */
+    .toggle{
+      display:inline-flex;
+      align-items:center;
+      gap:10px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background:rgba(2,6,23,.35);
+      user-select:none;
+      cursor:pointer;
+    }
+    html[data-theme="light"] .toggle{background:rgba(241,245,249,.85)}
+    .toggle input{display:none}
+    .switch{
+      width:44px; height:24px; border-radius:999px;
+      border:1px solid rgba(148,163,184,.35);
+      background: rgba(0,0,0,.25);
+      position:relative;
+    }
+    html[data-theme="light"] .switch{background:rgba(0,0,0,.10)}
+    .knob{
+      width:18px; height:18px; border-radius:50%;
+      position:absolute; top:2px; left:2px;
+      background: rgba(96,165,250,.6);
+      border:1px solid rgba(96,165,250,.35);
+      transition: transform .15s ease;
+    }
+    .toggle input:checked + .switch .knob{transform: translateX(20px);}
+    .toggleText{font-size:.85rem;color:var(--muted)}
+    .toggle input:checked ~ .toggleText{color: var(--accent);}
+
+    /* summary cards */
+    .mini{
+      font-size:.8rem;
+      color:var(--muted);
+      line-height:1.35;
+    }
+    .kpi{
+      display:grid;
+      grid-template-columns: repeat(3, minmax(0,1fr));
+      gap:8px;
+      margin-top:8px;
+    }
+    @media(max-width:520px){.kpi{grid-template-columns:1fr}}
+    .kpi .chip{justify-content:space-between}
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      border-radius:999px;
+      padding:6px 10px;
+      border:1px solid var(--border);
+      background:rgba(2,6,23,.35);
+      color:var(--muted);
+      font-size:.82rem;
+      width:fit-content;
+    }
+    html[data-theme="light"] .badge{background:rgba(241,245,249,.85)}
+    .dot{
+      width:10px;height:10px;border-radius:50%;
+      background:var(--muted);
+      box-shadow:0 0 0 3px rgba(148,163,184,.15);
+    }
+    .badge[data-risk="green"] .dot{background:var(--good)}
+    .badge[data-risk="yellow"] .dot{background:var(--warn)}
+    .badge[data-risk="red"] .dot{background:var(--bad)}
+  </style>
+</head>
+
+<body>
+  <div class="shell">
+    <div class="frame">
+      <header>
+        <div>
+          <h1>Household Health Journal</h1>
+          <div class="sub">Daily snapshots • Person-based • Physical/Mental/Emotional • Risk flag • Local save • Export</div>
+        </div>
+        <div class="theme-toggle" id="themeToggle">
+          <span>Theme</span>
+          <button type="button" data-theme="blue" class="active">Blue</button>
+          <button type="button" data-theme="light">Light</button>
+        </div>
+      </header>
+
+      <!-- ACTION BAR -->
+      <nav class="seg" aria-label="Actions">
+        <button type="button" class="active" id="btnNew">New</button>
+        <button type="button" id="btnSave">Save</button>
+        <button type="button" id="btnDelete" class="danger">Delete</button>
+        <button type="button" id="btnHistory">History</button>
+        <button type="button" id="btnCopy">Copy</button>
+        <button type="button" id="btnExportCSV">Export CSV</button>
+        <button type="button" id="btnExportJSON">Export JSON</button>
+        <button type="button" id="btnResetCounter">Reset #</button>
+        <button type="button" id="btnClearAll" class="danger">Clear All</button>
+        <span class="hint">Swipe ➜</span>
+      </nav>
+
+      <div class="grid">
+        <!-- LEFT: ENTRY -->
+        <section class="card" aria-label="Entry">
+          <div class="label">Snapshot</div>
+
+          <div class="row">
+            <div class="label" style="margin:0">Log #</div>
+            <div class="inline" style="justify-content:space-between">
+              <input id="memoNo" class="mono" type="text" inputmode="numeric" placeholder="0001" style="flex:1; min-width:160px" />
+              <label class="toggle" title="Lock/unlock Log # editing">
+                <input id="lockMemo" type="checkbox" />
+                <span class="switch"><span class="knob"></span></span>
+                <span class="toggleText">Lock #</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="label" style="margin:0">Date</div>
+            <input id="date" type="date" />
+          </div>
+
+          <div class="row">
+            <div class="label" style="margin:0">Person</div>
+            <div class="inline" style="width:100%">
+              <select id="personSelect" style="flex:1; min-width:220px"></select>
+              <button type="button" id="btnAddPerson" class="btn-secondary">+ Add</button>
+              <button type="button" id="btnManagePeople" class="btn-danger">Manage</button>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="label" style="margin:0">Risk Flag</div>
+            <div class="riskWrap" id="riskWrap">
+              <button type="button" class="riskBtn active" data-risk="green">🟢 Stable</button>
+              <button type="button" class="riskBtn" data-risk="yellow">🟡 Watch</button>
+              <button type="button" class="riskBtn" data-risk="red">🔴 Elevated</button>
+            </div>
+          </div>
+
+          <div class="hr"></div>
+
+          <div class="label">Physical</div>
+          <div class="row">
+            <div class="label" style="margin:0">Energy</div>
+            <div class="scale">
+              <input id="physEnergy" type="range" min="1" max="5" step="1" />
+              <div class="scoreBox mono" id="physEnergyBox">3</div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="label" style="margin:0">Sleep Quality</div>
+            <div class="scale">
+              <input id="physSleep" type="range" min="1" max="5" step="1" />
+              <div class="scoreBox mono" id="physSleepBox">3</div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="label" style="margin:0">Appetite</div>
+            <div class="scale">
+              <input id="physAppetite" type="range" min="1" max="5" step="1" />
+              <div class="scoreBox mono" id="physAppetiteBox">3</div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="label" style="margin:0">Symptoms</div>
+            <input id="physSymptoms" type="text" placeholder="e.g., headache, cough, nausea, pain location..." />
+          </div>
+
+          <div class="hr"></div>
+
+          <div class="label">Mental</div>
+          <div class="row">
+            <div class="label" style="margin:0">Clarity</div>
+            <div class="scale">
+              <input id="mentClarity" type="range" min="1" max="5" step="1" />
+              <div class="scoreBox mono" id="mentClarityBox">3</div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="label" style="margin:0">Focus</div>
+            <div class="scale">
+              <input id="mentFocus" type="range" min="1" max="5" step="1" />
+              <div class="scoreBox mono" id="mentFocusBox">3</div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="label" style="margin:0">Stress</div>
+            <div class="scale">
+              <input id="mentStress" type="range" min="1" max="5" step="1" />
+              <div class="scoreBox mono" id="mentStressBox">3</div>
+            </div>
+          </div>
+
+          <div class="hr"></div>
+
+          <div class="label">Emotional</div>
+          <div class="row">
+            <div class="label" style="margin:0">Mood</div>
+            <div class="scale">
+              <input id="emoMood" type="range" min="1" max="5" step="1" />
+              <div class="scoreBox mono" id="emoMoodBox">3</div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="label" style="margin:0">Regulation</div>
+            <div class="scale">
+              <input id="emoReg" type="range" min="1" max="5" step="1" />
+              <div class="scoreBox mono" id="emoRegBox">3</div>
+            </div>
+          </div>
+          <div class="row">
+            <div class="label" style="margin:0">Reactivity</div>
+            <div class="scale">
+              <input id="emoReact" type="range" min="1" max="5" step="1" />
+              <div class="scoreBox mono" id="emoReactBox">3</div>
+            </div>
+          </div>
+
+          <div class="hr"></div>
+
+          <div class="row">
+            <div class="label" style="margin:0">Tags</div>
+            <div>
+              <div class="inline">
+                <input id="tagInput" type="text" placeholder="Type a tag, press Add (or Enter)" style="flex:1; min-width:220px" />
+                <button type="button" id="btnAddTag" class="btn-secondary">Add</button>
+                <button type="button" id="btnClearTags" class="btn-danger">Clear</button>
+              </div>
+              <div id="tagPills" style="margin-top:6px;"></div>
+              <div class="mini" style="margin-top:6px;">Use for markers like: “med change”, “conflict”, “therapy”, “overstim”, “sick day”.</div>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="label" style="margin:0">Notes</div>
+            <textarea id="notes" placeholder="Micro-summary of observations (what changed vs baseline, what mattered, what to watch)..."></textarea>
+          </div>
+
+          <div class="hr"></div>
+          <div class="mini">
+            Tip: keep notes observational (what happened + what changed) rather than interpretive. The structure does the thinking over time.
+          </div>
+        </section>
+
+        <!-- RIGHT: OVERVIEW -->
+        <aside class="card" aria-label="Overview">
+          <div class="label">Overview</div>
+
+          <div class="row">
+            <div class="label" style="margin:0">Baseline Delta</div>
+            <select id="baselineDelta">
+              <option value="baseline">At baseline</option>
+              <option value="above">Above baseline</option>
+              <option value="below">Below baseline</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <div class="label" style="margin:0">Quick Summary</div>
+            <div>
+              <div class="badge" id="riskBadge" data-risk="green"><span class="dot"></span><span id="riskBadgeText">Stable</span></div>
+              <div class="kpi">
+                <span class="chip"><span class="mini">Physical avg</span> <strong class="mono" id="kpiPhys">—</strong></span>
+                <span class="chip"><span class="mini">Mental avg</span> <strong class="mono" id="kpiMent">—</strong></span>
+                <span class="chip"><span class="mini">Emotional avg</span> <strong class="mono" id="kpiEmo">—</strong></span>
+              </div>
+              <div class="mini" style="margin-top:10px;" id="lastSavedLine">No saved logs yet.</div>
+            </div>
+          </div>
+
+          <div class="hr"></div>
+
+          <div class="label">Quick Stats</div>
+          <div class="inline">
+            <span class="chip"><span class="mini">Saved logs</span> <strong id="statSaved">0</strong></span>
+            <span class="chip"><span class="mini">People</span> <strong id="statPeople">0</strong></span>
+          </div>
+
+          <div class="hr"></div>
+
+          <div class="label">Safety</div>
+          <div class="mini">
+            This is a personal tracking tool — not medical advice. If there’s immediate danger (self-harm, violence, severe symptoms), use local emergency services.
+          </div>
+        </aside>
+      </div>
+
+      <div class="footer">
+        <div><strong>Household Health Journal</strong> · PWA Build · v1.0</div>
+        <div>Local storage · History · Export</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" aria-live="polite"></div>
+
+<script>
+(() => {
+  /* ===================== THEME ===================== */
+  (function initTheme(){
+    const key='hhj_theme_v1';
+    const saved = localStorage.getItem(key) || 'blue';
+    document.documentElement.dataset.theme = saved === 'light' ? 'light' : 'blue';
+
+    const toggle = document.getElementById('themeToggle');
+    const buttons = toggle.querySelectorAll('button');
+    function setActive(mode){ buttons.forEach(b=>b.classList.toggle('active', b.dataset.theme===mode)); }
+    setActive(saved);
+
+    buttons.forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        const mode = btn.dataset.theme;
+        document.documentElement.dataset.theme = mode;
+        localStorage.setItem(key, mode);
+        setActive(mode);
+      });
+    });
+  })();
+
+  /* ===================== STORAGE KEYS ===================== */
+  const K = {
+    logs: "hhj.logs.v1",
+    counter: "hhj.counter.v1",
+    people: "hhj.people.v1",
+    draft: "hhj.draft.v1",
+    lock: "hhj.lockLogNo.v1"
+  };
+
+  /* ===================== DEFAULTS ===================== */
+  const DEFAULT_PEOPLE = ["Household Member"];
+
+  /* ===================== HELPERS ===================== */
+  const $ = (id) => document.getElementById(id);
+
+  const readJSON = (key, fallback) => {
+    try {
+      const v = localStorage.getItem(key);
+      if (!v) return fallback;
+      return JSON.parse(v);
+    } catch { return fallback; }
+  };
+  const writeJSON = (key, val) => localStorage.setItem(key, JSON.stringify(val));
+
+  const nowLocalISODate = () => {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth()+1).padStart(2,"0");
+    const day = String(d.getDate()).padStart(2,"0");
+    return `${y}-${m}-${day}`;
+  };
+  const pad = (n, w=4) => String(n).padStart(w,"0");
+
+  function normalizeNo(raw){
+    const digits = (raw || "").toString().replace(/\D/g, "");
+    if (!digits) return "";
+    return digits.length >= 4 ? digits : digits.padStart(4, "0");
+  }
+
+  function getCounter(){
+    const n = parseInt(localStorage.getItem(K.counter) || "0", 10);
+    return Number.isFinite(n) ? n : 0;
+  }
+  function setCounter(n){ localStorage.setItem(K.counter, String(n)); }
+  function nextNumber(){ const n = getCounter() + 1; setCounter(n); return pad(n, 4); }
+
+  function avg(nums){
+    const a = nums.filter(n => Number.isFinite(n));
+    if (!a.length) return null;
+    const v = a.reduce((s,x)=>s+x,0) / a.length;
+    return Math.round(v * 10) / 10;
+  }
+
+  function toast(msg){
+    const t = $("toast");
+    t.textContent = msg;
+    t.style.opacity = "1";
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { t.style.opacity = "0"; }, 1600);
+  }
+
+  /* ===================== STATE ===================== */
+  const state = {
+    risk: "green",
+    tags: []
+  };
+
+  /* ===================== ELEMENTS ===================== */
+  const el = {
+    memoNo: $("memoNo"),
+    lockMemo: $("lockMemo"),
+    date: $("date"),
+    personSelect: $("personSelect"),
+    baselineDelta: $("baselineDelta"),
+    physEnergy: $("physEnergy"),
+    physSleep: $("physSleep"),
+    physAppetite: $("physAppetite"),
+    physSymptoms: $("physSymptoms"),
+    mentClarity: $("mentClarity"),
+    mentFocus: $("mentFocus"),
+    mentStress: $("mentStress"),
+    emoMood: $("emoMood"),
+    emoReg: $("emoReg"),
+    emoReact: $("emoReact"),
+    notes: $("notes"),
+    tagInput: $("tagInput"),
+    tagPills: $("tagPills"),
+    riskWrap: $("riskWrap"),
+    riskBadge: $("riskBadge"),
+    riskBadgeText: $("riskBadgeText"),
+    kpiPhys: $("kpiPhys"),
+    kpiMent: $("kpiMent"),
+    kpiEmo: $("kpiEmo"),
+    lastSavedLine: $("lastSavedLine"),
+    statSaved: $("statSaved"),
+    statPeople: $("statPeople")
+  };
+
+  function setNoEditable(isEditable){
+    el.memoNo.readOnly = !isEditable;
+    el.memoNo.style.opacity = isEditable ? "1" : ".85";
+  }
+
+  function ensureSeedData(){
+    const people = readJSON(K.people, null);
+    if (!Array.isArray(people) || people.length === 0) writeJSON(K.people, DEFAULT_PEOPLE);
+
+    const logs = readJSON(K.logs, null);
+    if (!Array.isArray(logs)) writeJSON(K.logs, []);
+
+    if (!localStorage.getItem(K.counter)) setCounter(0);
+  }
+
+  function loadPeople(selected){
+    const people = readJSON(K.people, DEFAULT_PEOPLE);
+    el.personSelect.innerHTML = "";
+    people.forEach(p => {
+      const opt = document.createElement("option");
+      opt.value = p;
+      opt.textContent = p;
+      el.personSelect.appendChild(opt);
+    });
+    if (selected && people.includes(selected)) el.personSelect.value = selected;
+    el.statPeople.textContent = String(people.length);
+  }
+
+  function renderRisk(){
+    const btns = el.riskWrap.querySelectorAll(".riskBtn");
+    btns.forEach(b => b.classList.toggle("active", b.dataset.risk === state.risk));
+
+    el.riskBadge.dataset.risk = state.risk;
+    const map = { green:"Stable", yellow:"Watch", red:"Elevated" };
+    el.riskBadgeText.textContent = map[state.risk] || "Stable";
+  }
+
+  function renderTags(){
+    el.tagPills.innerHTML = "";
+    state.tags.forEach((name, idx) => {
+      const pill = document.createElement("span");
+      pill.className = "pill";
+
+      const t = document.createElement("span");
+      t.textContent = name;
+
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = "x";
+      b.title = "Remove";
+      b.addEventListener("click", () => {
+        state.tags.splice(idx, 1);
+        renderTags();
+        saveDraft();
+      });
+
+      pill.appendChild(t);
+      pill.appendChild(b);
+      el.tagPills.appendChild(pill);
+    });
+  }
+
+  function addTag(){
+    const raw = (el.tagInput.value || "").trim();
+    if (!raw) return;
+    const parts = raw.split(",").map(s=>s.trim()).filter(Boolean);
+    parts.forEach(p => { if (!state.tags.includes(p)) state.tags.push(p); });
+    el.tagInput.value = "";
+    renderTags();
+    saveDraft();
+  }
+
+  function setDefaultSliders(){
+    const sliders = [
+      el.physEnergy, el.physSleep, el.physAppetite,
+      el.mentClarity, el.mentFocus, el.mentStress,
+      el.emoMood, el.emoReg, el.emoReact
+    ];
+    sliders.forEach(s => s.value = "3");
+  }
+
+  function syncSliderBoxes(){
+    const map = [
+      ["physEnergy","physEnergyBox"],
+      ["physSleep","physSleepBox"],
+      ["physAppetite","physAppetiteBox"],
+      ["mentClarity","mentClarityBox"],
+      ["mentFocus","mentFocusBox"],
+      ["mentStress","mentStressBox"],
+      ["emoMood","emoMoodBox"],
+      ["emoReg","emoRegBox"],
+      ["emoReact","emoReactBox"]
+    ];
+    map.forEach(([sid,bid]) => { $(bid).textContent = String(parseInt($(sid).value,10) || 3); });
+  }
+
+  function computeAndRenderKPIs(){
+    const phys = avg([+el.physEnergy.value, +el.physSleep.value, +el.physAppetite.value]);
+    const ment = avg([+el.mentClarity.value, +el.mentFocus.value, +el.mentStress.value]);
+    const emo  = avg([+el.emoMood.value, +el.emoReg.value, +el.emoReact.value]);
+
+    el.kpiPhys.textContent = (phys == null) ? "—" : phys.toFixed(1);
+    el.kpiMent.textContent = (ment == null) ? "—" : ment.toFixed(1);
+    el.kpiEmo.textContent  = (emo  == null) ? "—" : emo.toFixed(1);
+  }
+
+  function currentData(){
+    return {
+      logNo: normalizeNo(el.memoNo.value),
+      date: el.date.value,
+      person: el.personSelect.value,
+      risk: state.risk,
+      baselineDelta: el.baselineDelta.value,
+      physical: {
+        energy: +el.physEnergy.value,
+        sleep: +el.physSleep.value,
+        appetite: +el.physAppetite.value,
+        symptoms: el.physSymptoms.value.trim()
+      },
+      mental: {
+        clarity: +el.mentClarity.value,
+        focus: +el.mentFocus.value,
+        stress: +el.mentStress.value
+      },
+      emotional: {
+        mood: +el.emoMood.value,
+        regulation: +el.emoReg.value,
+        reactivity: +el.emoReact.value
+      },
+      tags: [...state.tags],
+      notes: el.notes.value.trim()
+    };
+  }
+
+  function hasMeaningfulContent(d){
+    return Boolean(
+      (d.person && d.person.trim()) ||
+      (d.notes && d.notes.trim()) ||
+      (d.tags && d.tags.length) ||
+      (d.physical && d.physical.symptoms)
+    );
+  }
+
+  function saveDraft(){
+    writeJSON(K.draft, {
+      ...currentData(),
+      lockNo: !!el.lockMemo.checked
+    });
+    localStorage.setItem(K.lock, el.lockMemo.checked ? "1" : "0");
+  }
+
+  function loadDraft(){
+    const d = readJSON(K.draft, null);
+    if (!d) return false;
+
+    el.memoNo.value = d.logNo || el.memoNo.value;
+    el.date.value = d.date || el.date.value;
+    loadPeople(d.person || null);
+    if (d.person) el.personSelect.value = d.person;
+
+    state.risk = d.risk || "green";
+    renderRisk();
+
+    el.baselineDelta.value = d.baselineDelta || "baseline";
+
+    // sliders
+    const setVal = (id, v) => { const e=$(id); if (e && v!=null) e.value = String(v); };
+    if (d.physical){
+      setVal("physEnergy", d.physical.energy);
+      setVal("physSleep", d.physical.sleep);
+      setVal("physAppetite", d.physical.appetite);
+      el.physSymptoms.value = d.physical.symptoms || "";
+    }
+    if (d.mental){
+      setVal("mentClarity", d.mental.clarity);
+      setVal("mentFocus", d.mental.focus);
+      setVal("mentStress", d.mental.stress);
+    }
+    if (d.emotional){
+      setVal("emoMood", d.emotional.mood);
+      setVal("emoReg", d.emotional.regulation);
+      setVal("emoReact", d.emotional.reactivity);
+    }
+
+    state.tags = Array.isArray(d.tags) ? d.tags : [];
+    renderTags();
+
+    el.notes.value = d.notes || "";
+
+    const locked = (typeof d.lockNo === "boolean")
+      ? d.lockNo
+      : (localStorage.getItem(K.lock) === "1");
+    el.lockMemo.checked = locked;
+    setNoEditable(!locked);
+
+    syncSliderBoxes();
+    computeAndRenderKPIs();
+    return true;
+  }
+
+  function updateStats(){
+    const logs = readJSON(K.logs, []);
+    el.statSaved.textContent = String(logs.length);
+
+    if (!logs.length){
+      el.lastSavedLine.textContent = "No saved logs yet.";
+      return;
+    }
+    const last = logs[0];
+    const when = last.date ? last.date : "(no date)";
+    const who = last.person ? last.person : "(no person)";
+    const map = { green:"Stable", yellow:"Watch", red:"Elevated" };
+    el.lastSavedLine.textContent = `Last saved: #${last.logNo} · ${when} · ${who} · ${map[last.risk] || "Stable"}`;
+  }
+
+  function loadLogIntoForm(found){
+    el.memoNo.value = found.logNo || "";
+    el.date.value = found.date || nowLocalISODate();
+    loadPeople(found.person || null);
+    if (found.person) el.personSelect.value = found.person;
+
+    state.risk = found.risk || "green";
+    renderRisk();
+
+    el.baselineDelta.value = found.baselineDelta || "baseline";
+
+    const setVal = (id, v) => { const e=$(id); if (e && v!=null) e.value = String(v); };
+    if (found.physical){
+      setVal("physEnergy", found.physical.energy);
+      setVal("physSleep", found.physical.sleep);
+      setVal("physAppetite", found.physical.appetite);
+      el.physSymptoms.value = found.physical.symptoms || "";
+    }
+    if (found.mental){
+      setVal("mentClarity", found.mental.clarity);
+      setVal("mentFocus", found.mental.focus);
+      setVal("mentStress", found.mental.stress);
+    }
+    if (found.emotional){
+      setVal("emoMood", found.emotional.mood);
+      setVal("emoReg", found.emotional.regulation);
+      setVal("emoReact", found.emotional.reactivity);
+    }
+
+    state.tags = Array.isArray(found.tags) ? found.tags : [];
+    renderTags();
+
+    el.notes.value = found.notes || "";
+
+    el.lockMemo.checked = true;
+    setNoEditable(false);
+    localStorage.setItem(K.lock, "1");
+
+    syncSliderBoxes();
+    computeAndRenderKPIs();
+    saveDraft();
+  }
+
+  /* ===================== CRUD ===================== */
+  function newLog(){
+    el.lockMemo.checked = false;
+    setNoEditable(true);
+    localStorage.setItem(K.lock, "0");
+
+    el.memoNo.value = nextNumber();
+    el.date.value = nowLocalISODate();
+
+    const people = readJSON(K.people, DEFAULT_PEOPLE);
+    loadPeople(people[0] || null);
+    el.personSelect.value = people[0] || "Household Member";
+
+    state.risk = "green";
+    renderRisk();
+
+    el.baselineDelta.value = "baseline";
+
+    setDefaultSliders();
+    el.physSymptoms.value = "";
+    state.tags = [];
+    renderTags();
+    el.notes.value = "";
+
+    syncSliderBoxes();
+    computeAndRenderKPIs();
+    saveDraft();
+    updateStats();
+    toast(`New Log #${el.memoNo.value}`);
+  }
+
+  function saveLog(){
+    try{
+      const logs = readJSON(K.logs, []);
+      const data = currentData();
+
+      if (!data.logNo){
+        data.logNo = nextNumber();
+        el.memoNo.value = data.logNo;
+      } else {
+        el.memoNo.value = data.logNo;
+      }
+      if (!data.date){
+        data.date = nowLocalISODate();
+        el.date.value = data.date;
+      }
+
+      if (!hasMeaningfulContent(data)){
+        const ok = confirm("This looks mostly empty.\nSave anyway?");
+        if (!ok) return;
+      }
+
+      const idx = logs.findIndex(x => x.logNo === data.logNo);
+      if (idx >= 0){
+        const ok = confirm(`Log #${data.logNo} already exists.\nOverwrite it?`);
+        if (!ok) return;
+      }
+
+      const stamp = new Date().toISOString();
+      const record = { ...data, savedAt: stamp };
+
+      if (idx >= 0) logs[idx] = record;
+      else logs.unshift(record);
+
+      writeJSON(K.logs, logs);
+
+      el.lockMemo.checked = true;
+      setNoEditable(false);
+      localStorage.setItem(K.lock, "1");
+
+      saveDraft();
+      updateStats();
+      toast(`Saved Log #${record.logNo}`);
+    } catch (err){
+      console.error(err);
+      alert("Save failed. Open DevTools Console for details.");
+    }
+  }
+
+  function deleteCurrent(){
+    try{
+      const no = normalizeNo(el.memoNo.value);
+      if (!no) return alert("No Log # to delete.");
+
+      const logs = readJSON(K.logs, []);
+      const idx = logs.findIndex(x => x.logNo === no);
+      if (idx < 0) return alert(`Log #${no} not found.`);
+
+      const ok = confirm(`DELETE Log #${no}?\n\nThis cannot be undone.`);
+      if (!ok) return;
+
+      logs.splice(idx, 1);
+      writeJSON(K.logs, logs);
+
+      const draft = readJSON(K.draft, null);
+      if (draft && normalizeNo(draft.logNo) === no) localStorage.removeItem(K.draft);
+
+      updateStats();
+      toast(`Deleted Log #${no}`);
+
+      if (logs.length) loadLogIntoForm(logs[0]);
+      else newLog();
+    } catch (err){
+      console.error(err);
+      alert("Delete failed. Open DevTools Console for details.");
+    }
+  }
+
+  function showHistory(){
+    const logs = readJSON(K.logs, []);
+    if (!logs.length) return alert("No saved logs yet.");
+
+    const map = { green:"🟢", yellow:"🟡", red:"🔴" };
+    const lines = logs.slice(0, 30).map(l => {
+      const who = (l.person || "").slice(0, 18);
+      const r = map[l.risk] || "•";
+      const note = (l.notes || "").replace(/\s+/g," ").slice(0, 38);
+      return `#${l.logNo} | ${l.date || ""} | ${who} | ${r} | ${note}`;
+    });
+
+    const pick = prompt(
+      "History (most recent first)\n\n" +
+      lines.join("\n") +
+      "\n\nEnter Log # to load (e.g., 0007):"
+    );
+    if (!pick) return;
+
+    const no = normalizeNo(pick.trim());
+    const found = logs.find(l => l.logNo === no);
+    if (!found) return alert("Log not found.");
+    loadLogIntoForm(found);
+    toast(`Loaded Log #${found.logNo}`);
+  }
+
+  /* ===================== PEOPLE ===================== */
+  function addPerson(){
+    const name = (prompt("Add a person (name):") || "").trim();
+    if (!name) return;
+
+    const people = readJSON(K.people, DEFAULT_PEOPLE);
+    if (people.includes(name)) return alert("That person already exists.");
+
+    people.push(name);
+    writeJSON(K.people, people);
+    loadPeople(name);
+    el.personSelect.value = name;
+    saveDraft();
+    toast("Person added");
+  }
+
+  function managePeople(){
+    const people = readJSON(K.people, DEFAULT_PEOPLE);
+    if (!people.length) return alert("No people to manage.");
+
+    const list = people.map(p => `• ${p}`).join("\n");
+    const pick = prompt(
+      "Manage People\n\n" +
+      "To delete someone, type their EXACT name below.\n\n" +
+      "Current:\n" + list + "\n\n" +
+      "Enter name to delete:"
+    );
+    if (!pick) return;
+
+    const name = pick.trim();
+    const idx = people.findIndex(p => p === name);
+    if (idx < 0) return alert("No matching name found (must match exactly).");
+    if (people.length === 1) return alert("You can't delete the last remaining person.");
+
+    const ok = confirm(`Delete "${name}"?\n\nThis does NOT delete existing logs (they’ll still reference the name).`);
+    if (!ok) return;
+
+    people.splice(idx, 1);
+    writeJSON(K.people, people);
+    loadPeople(people[0]);
+    el.personSelect.value = people[0];
+    saveDraft();
+    toast("Person deleted");
+  }
+
+  /* ===================== COPY ===================== */
+  function buildCopyText(d){
+    const map = { green:"Stable", yellow:"Watch", red:"Elevated" };
+    return [
+      "Household Health Journal",
+      "",
+      `Log #: ${d.logNo || ""}`,
+      `Date: ${d.date || ""}`,
+      `Person: ${d.person || ""}`,
+      `Risk: ${map[d.risk] || "Stable"}`,
+      `Baseline: ${d.baselineDelta || "baseline"}`,
+      "",
+      `Physical — Energy: ${d.physical?.energy ?? ""} | Sleep: ${d.physical?.sleep ?? ""} | Appetite: ${d.physical?.appetite ?? ""}`,
+      `Physical — Symptoms: ${d.physical?.symptoms || ""}`,
+      `Mental — Clarity: ${d.mental?.clarity ?? ""} | Focus: ${d.mental?.focus ?? ""} | Stress: ${d.mental?.stress ?? ""}`,
+      `Emotional — Mood: ${d.emotional?.mood ?? ""} | Regulation: ${d.emotional?.regulation ?? ""} | Reactivity: ${d.emotional?.reactivity ?? ""}`,
+      `Tags: ${(d.tags && d.tags.length) ? d.tags.join(", ") : ""}`,
+      "",
+      "Notes:",
+      d.notes || "",
+      ""
+    ].join("\n");
+  }
+
+  async function copyEntry(){
+    try{
+      const text = buildCopyText(currentData());
+      await navigator.clipboard.writeText(text);
+      toast("Copied");
+    }catch{
+      alert("Copy failed (clipboard blocked). Try HTTPS/GitHub Pages or install as app.");
+    }
+  }
+
+  /* ===================== EXPORT ===================== */
+  function download(filename, content, mime="text/plain"){
+    const blob = new Blob([content], {type: mime});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function ensureCurrentSaved(){
+    const logs = readJSON(K.logs, []);
+    const d = currentData();
+    if (!hasMeaningfulContent(d)) return;
+
+    if (!d.logNo){
+      d.logNo = nextNumber();
+      el.memoNo.value = d.logNo;
+    }
+    if (!d.date){
+      d.date = nowLocalISODate();
+      el.date.value = d.date;
+    }
+
+    const stamp = new Date().toISOString();
+    const rec = { ...d, savedAt: stamp };
+    const idx = logs.findIndex(x => x.logNo === rec.logNo);
+    if (idx >= 0) logs[idx] = rec;
+    else logs.unshift(rec);
+
+    writeJSON(K.logs, logs);
+    updateStats();
+  }
+
+  function exportJSON(){
+    ensureCurrentSaved();
+    const logs = readJSON(K.logs, []);
+    const payload = { exportedAt: new Date().toISOString(), logs };
+    download(`household-health_export_${nowLocalISODate()}.json`, JSON.stringify(payload, null, 2), "application/json");
+  }
+
+  function csvEscape(v){
+    const s = (v ?? "").toString();
+    if (/[",\n]/.test(s)) return `"${s.replace(/"/g,'""')}"`;
+    return s;
+  }
+
+  function exportCSV(){
+    ensureCurrentSaved();
+    const logs = readJSON(K.logs, []);
+    const headers = [
+      "logNo","date","person","risk","baselineDelta",
+      "phys_energy","phys_sleep","phys_appetite","phys_symptoms",
+      "ment_clarity","ment_focus","ment_stress",
+      "emo_mood","emo_regulation","emo_reactivity",
+      "tags","notes","savedAt"
+    ];
+    const rows = [headers.join(",")];
+
+    logs.forEach(l => {
+      const row = [
+        l.logNo, l.date, l.person, l.risk, l.baselineDelta,
+        l.physical?.energy ?? "", l.physical?.sleep ?? "", l.physical?.appetite ?? "", l.physical?.symptoms ?? "",
+        l.mental?.clarity ?? "", l.mental?.focus ?? "", l.mental?.stress ?? "",
+        l.emotional?.mood ?? "", l.emotional?.regulation ?? "", l.emotional?.reactivity ?? "",
+        Array.isArray(l.tags) ? l.tags.join("; ") : "",
+        l.notes ?? "",
+        l.savedAt ?? ""
+      ].map(csvEscape).join(",");
+      rows.push(row);
+    });
+
+    download(`household-health_export_${nowLocalISODate()}.csv`, rows.join("\n"), "text/csv");
+  }
+
+  /* ===================== RESET / CLEAR ===================== */
+  function resetAutoCounter(){
+    try{
+      const logs = readJSON(K.logs, []);
+      const maxSaved = logs.reduce((max, l) => {
+        const n = parseInt(normalizeNo(l.logNo), 10);
+        return Number.isFinite(n) ? Math.max(max, n) : max;
+      }, 0);
+
+      const choice = prompt(
+        "Reset Auto Log #\n\n" +
+        "Type:\n" +
+        "A = Auto-sync to highest saved log\n" +
+        "M = Manually set next log #\n\n" +
+        `Highest saved log: ${pad(maxSaved,4)}\n\n` +
+        "Enter A or M:"
+      );
+      if (!choice) return;
+
+      const c = choice.trim().toUpperCase();
+      if (c === "A"){
+        setCounter(maxSaved);
+        toast(`Auto # synced to ${pad(maxSaved,4)}`);
+        if (!el.lockMemo.checked) el.memoNo.value = pad(getCounter() + 1, 4);
+        saveDraft();
+        return;
+      }
+
+      if (c === "M"){
+        const raw = prompt("Enter the NEXT log # you want (e.g., 0001 or 12):");
+        if (!raw) return;
+        const next = parseInt(normalizeNo(raw), 10);
+        if (!Number.isFinite(next) || next <= 0){
+          alert("Invalid number.");
+          return;
+        }
+        setCounter(next - 1);
+        toast(`Next auto # set to ${pad(next,4)}`);
+        if (!el.lockMemo.checked) el.memoNo.value = pad(getCounter() + 1, 4);
+        saveDraft();
+        return;
+      }
+
+      alert("Please enter A or M.");
+    } catch (err){
+      console.error(err);
+      alert("Reset failed. Open DevTools Console for details.");
+    }
+  }
+
+  function clearAll(){
+    const ok = confirm("Clear ALL saved logs + people + draft + counter?\nThis cannot be undone.");
+    if (!ok) return;
+    localStorage.removeItem(K.logs);
+    localStorage.removeItem(K.counter);
+    localStorage.removeItem(K.people);
+    localStorage.removeItem(K.draft);
+    localStorage.removeItem(K.lock);
+
+    ensureSeedData();
+    setCounter(0);
+    updateStats();
+    newLog();
+    toast("Cleared everything");
+  }
+
+  /* ===================== WIRE ===================== */
+  function wire(){
+    // action buttons
+    $("btnNew").addEventListener("click", newLog);
+    $("btnSave").addEventListener("click", saveLog);
+    $("btnDelete").addEventListener("click", deleteCurrent);
+    $("btnHistory").addEventListener("click", showHistory);
+    $("btnCopy").addEventListener("click", copyEntry);
+    $("btnExportCSV").addEventListener("click", exportCSV);
+    $("btnExportJSON").addEventListener("click", exportJSON);
+    $("btnResetCounter").addEventListener("click", resetAutoCounter);
+    $("btnClearAll").addEventListener("click", clearAll);
+
+    // people
+    $("btnAddPerson").addEventListener("click", addPerson);
+    $("btnManagePeople").addEventListener("click", managePeople);
+
+    // risk
+    el.riskWrap.querySelectorAll(".riskBtn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.risk = btn.dataset.risk;
+        renderRisk();
+        saveDraft();
+      });
+    });
+
+    // tags
+    $("btnAddTag").addEventListener("click", addTag);
+    $("btnClearTags").addEventListener("click", () => {
+      state.tags = [];
+      renderTags();
+      saveDraft();
+      toast("Tags cleared");
+    });
+    el.tagInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter"){
+        e.preventDefault();
+        addTag();
+      }
+    });
+
+    // lock
+    el.lockMemo.addEventListener("change", () => {
+      const locked = !!el.lockMemo.checked;
+      setNoEditable(!locked);
+      localStorage.setItem(K.lock, locked ? "1" : "0");
+      saveDraft();
+      toast(locked ? "Log # locked" : "Log # unlocked");
+    });
+
+    // normalize on blur
+    el.memoNo.addEventListener("blur", () => {
+      if (el.memoNo.readOnly) return;
+      const norm = normalizeNo(el.memoNo.value);
+      if (norm) el.memoNo.value = norm;
+      saveDraft();
+    });
+
+    // inputs -> draft + kpis
+    const inputs = [
+      "date","personSelect","baselineDelta",
+      "physEnergy","physSleep","physAppetite","physSymptoms",
+      "mentClarity","mentFocus","mentStress",
+      "emoMood","emoReg","emoReact",
+      "notes"
+    ];
+    inputs.forEach(id => {
+      $(id).addEventListener("input", () => {
+        syncSliderBoxes();
+        computeAndRenderKPIs();
+        saveDraft();
+      });
+      $(id).addEventListener("change", () => {
+        syncSliderBoxes();
+        computeAndRenderKPIs();
+        saveDraft();
+      });
+    });
+
+    // action bar active highlight (visual)
+    const actionIds = ["btnNew","btnSave","btnDelete","btnHistory","btnCopy","btnExportCSV","btnExportJSON","btnResetCounter","btnClearAll"];
+    actionIds.forEach(id=>{
+      const b = $(id);
+      b.addEventListener("click", ()=>{
+        document.querySelectorAll(".seg button").forEach(x=>x.classList.remove("active"));
+        b.classList.add("active");
+      });
+    });
+  }
+
+  /* ===================== INIT ===================== */
+  ensureSeedData();
+  loadPeople(null);
+  updateStats();
+  renderRisk();
+
+  // set defaults
+  el.date.value = nowLocalISODate();
+  setDefaultSliders();
+  syncSliderBoxes();
+  computeAndRenderKPIs();
+
+  wire();
+
+  const locked = (localStorage.getItem(K.lock) === "1");
+  el.lockMemo.checked = locked;
+  setNoEditable(!locked);
+
+  const hadDraft = loadDraft();
+  if (!hadDraft){
+    el.memoNo.value = nextNumber();
+    el.date.value = nowLocalISODate();
+    saveDraft();
+  } else {
+    if (!el.memoNo.value) el.memoNo.value = nextNumber();
+    if (!el.date.value) el.date.value = nowLocalISODate();
+  }
+
+  // service worker
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  }
+})();
+</script>
+</body>
+</html>
